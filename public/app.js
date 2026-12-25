@@ -1,7 +1,9 @@
 import * as T from "./logic.js";
+import * as L from "./log.js";
 
 const $ = (id) => document.getElementById(id);
 const KEY = "pomodoro-timer";
+const LOG_KEY = "pomodoro-log";
 const NAMES = { focus: "Focus", short: "Short break", long: "Long break" };
 
 function load() {
@@ -9,7 +11,56 @@ function load() {
   catch { return T.newState(Date.now()); }
 }
 let state = load();
-let audio, wakeLock;
+let audio, wakeLock, removed;
+
+function loadLog() {
+  try { return L.restoreLog(localStorage.getItem(LOG_KEY)); } catch { return []; }
+}
+let log = loadLog();
+
+function saveLog(next) {
+  log = next;
+  try { localStorage.setItem(LOG_KEY, JSON.stringify(log)); }
+  catch { $("log-status").textContent = "This browser could not save the log. Download it before closing."; }
+  renderLog();
+}
+
+// Records the current focus session before the timer moves on.
+function record(completed) {
+  const entry = L.makeEntry(state, Date.now(), completed);
+  if (entry) saveLog(L.addEntry(log, entry));
+}
+
+function renderLog() {
+  const today = L.onDay(log, Date.now()).reverse();
+  $("entries").replaceChildren(...today.map((e) => {
+    const row = document.createElement("li");
+    const when = document.createElement("span");
+    when.textContent = `${L.timeText(e.start)} to ${L.timeText(e.end)}, ${e.minutes} min${e.completed ? "" : ", stopped early"}`;
+    const note = document.createElement("input");
+    note.value = e.task;
+    note.maxLength = 200;
+    note.placeholder = "Add a note";
+    note.setAttribute("aria-label", `Note for the ${L.timeText(e.start)} session`);
+    note.onchange = () => saveLog(log.map((x) => x.id === e.id ? { ...x, task: note.value.trim() } : x));
+    const del = document.createElement("button");
+    del.textContent = "Remove";
+    del.setAttribute("aria-label", `Remove the ${L.timeText(e.start)} session`);
+    del.onclick = () => {
+      removed = e;
+      saveLog(log.filter((x) => x.id !== e.id));
+      $("undo").focus();
+    };
+    row.append(when, del, note);
+    return row;
+  }));
+  $("empty").hidden = today.length > 0;
+  $("undo").hidden = !removed;
+  $("download").disabled = log.length === 0;
+  const minutes = today.reduce((sum, e) => sum + e.minutes, 0);
+  $("total").textContent = `${minutes} min of focus`;
+  $("saved").textContent = log.length === 1 ? "1 session saved in total" : `${log.length} sessions saved in total`;
+}
 
 function update(next) {
   state = next;
@@ -26,9 +77,9 @@ function render() {
   $("time").textContent = time;
   $("wedge").setAttribute("stroke-dasharray", `${left / 3_600_000} 1`);
   $("wedge").style.visibility = left > 0 ? "visible" : "hidden";
+  document.querySelector("[name=theme-color]").content = getComputedStyle(document.documentElement).getPropertyValue("--tone").trim();
   document.title = `${time} ${NAMES[state.mode]}`;
-  const paused = left < state.settings[state.mode] * 60_000;
-  $("toggle").textContent = running ? "Pause" : paused ? "Resume" : "Start";
+  $("toggle").textContent = running ? "Pause" : state.startedAt !== null ? "Resume" : "Start";
   document.querySelectorAll("[data-pick]").forEach((b) =>
     b.setAttribute("aria-pressed", String(b.dataset.pick === state.mode)));
   const filled = T.roundsFilled(state);
@@ -39,8 +90,9 @@ function render() {
 
 function tick() {
   const now = Date.now();
-  if (state.day !== T.dayKey(now)) update(T.newDay(state, now));
+  if (state.day !== T.dayKey(now)) { update(T.newDay(state, now)); renderLog(); }
   if (state.endAt !== null && now >= state.endAt) {
+    record(true);
     update(T.finish(state, now));
     $("status").textContent = `Time is up. Next: ${NAMES[state.mode]}.`;
     if (state.settings.sound) chime();
@@ -90,10 +142,39 @@ function toggle() {
 }
 
 $("toggle").onclick = toggle;
-$("reset").onclick = () => update(T.reset(state));
-$("skip").onclick = () => update(T.skip(state));
+$("reset").onclick = () => { record(false); update(T.reset(state)); };
+$("skip").onclick = () => { record(false); update(T.skip(state)); };
 document.querySelectorAll("[data-pick]").forEach((b) => {
-  b.onclick = () => { if (b.dataset.pick !== state.mode) update(T.setMode(state, b.dataset.pick)); };
+  b.onclick = () => {
+    if (b.dataset.pick === state.mode) return;
+    record(false);
+    update(T.setMode(state, b.dataset.pick));
+  };
+});
+
+$("task").value = state.task;
+$("task").oninput = () => update({ ...state, task: $("task").value });
+$("task").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) e.target.blur(); };
+
+$("undo").onclick = () => {
+  const entry = removed;
+  removed = undefined;
+  saveLog(L.addEntry(log, entry));
+};
+$("download").onclick = () => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([L.toCsv(log)], { type: "text/csv;charset=utf-8" }));
+  link.download = `pomodoro-log-${L.dateText(Date.now())}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+};
+
+// Keep two open copies of the app in step.
+addEventListener("storage", (e) => {
+  if (e.key === LOG_KEY) { log = loadLog(); renderLog(); }
+  if (e.key === KEY) { state = load(); $("task").value = state.task; render(); keepAwake(); }
 });
 
 const form = $("form");
@@ -139,4 +220,10 @@ for (let m = 0; m < 60; m++) {
 try { new Worker("./worker.js").onmessage = tick; } catch { setInterval(tick, 250); }
 tick();
 render();
+renderLog();
 keepAwake();
+
+// Makes the app installable and lets it open without internet.
+navigator.serviceWorker?.register("./sw.js").catch(() => {});
+// Ask the browser not to clear the saved log when storage runs low.
+navigator.storage?.persist?.().catch(() => {});

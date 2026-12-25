@@ -30,6 +30,8 @@ export function newState(now, settings = DEFAULTS) {
   return {
     mode: "focus", endAt: null, remaining: fullTime(settings, "focus"),
     completed: 0, day: dayKey(now), settings,
+    // For the log: when this session began, last paused, and its full length.
+    startedAt: null, stoppedAt: null, length: fullTime(settings, "focus"), task: "",
   };
 }
 
@@ -39,12 +41,13 @@ export const timeLeft = (s, now) =>
   s.endAt === null ? s.remaining : Math.max(0, s.endAt - now);
 
 export const start = (s, now) =>
-  s.endAt === null ? { ...s, endAt: now + s.remaining } : s;
+  s.endAt === null ? { ...s, endAt: now + s.remaining, startedAt: s.startedAt ?? now } : s;
 
-export const pause = (s, now) => ({ ...s, remaining: timeLeft(s, now), endAt: null });
+export const pause = (s, now) => ({ ...s, remaining: timeLeft(s, now), endAt: null, stoppedAt: now });
 
 export const setMode = (s, mode) =>
-  ({ ...s, mode, endAt: null, remaining: fullTime(s.settings, mode) });
+  ({ ...s, mode, endAt: null, startedAt: null, stoppedAt: null,
+    remaining: fullTime(s.settings, mode), length: fullTime(s.settings, mode) });
 
 export const reset = (s) => setMode(s, s.mode);
 
@@ -65,8 +68,8 @@ export function finish(s, now) {
 // A session already under way keeps its length; an untouched one updates.
 export function changeSettings(s, raw) {
   const settings = cleanSettings(raw);
-  const untouched = s.endAt === null && s.remaining === fullTime(s.settings, s.mode);
-  return { ...s, settings, remaining: untouched ? fullTime(settings, s.mode) : s.remaining };
+  const next = { ...s, settings };
+  return s.startedAt === null ? setMode(next, s.mode) : next;
 }
 
 export const newDay = (s, now) =>
@@ -89,12 +92,21 @@ export function restore(text, now) {
     const settings = cleanSettings(raw.settings);
     const s = newState(now, settings);
     if (!["focus", "short", "long"].includes(raw.mode)) return s;
-    const okTime = Number.isFinite(raw.remaining) && raw.remaining > 0 && raw.remaining <= 3_600_000;
+    const okTime = (n) => Number.isFinite(n) && n > 0 && n <= 3_600_000;
+    const full = fullTime(settings, raw.mode);
+    const remaining = okTime(raw.remaining) ? raw.remaining : full;
+    const endAt = Number.isFinite(raw.endAt) && raw.endAt <= now + 3_600_000 ? raw.endAt : null;
+    const length = okTime(raw.length) ? raw.length : Math.max(full, remaining);
+    // Timers saved before the log existed have no start time, so work it out.
+    const begun = endAt !== null || remaining < length;
+    const guess = (endAt ?? now + remaining) - length;
     return newDay({
       ...s,
       mode: raw.mode,
-      endAt: Number.isFinite(raw.endAt) && raw.endAt <= now + 3_600_000 ? raw.endAt : null,
-      remaining: okTime ? raw.remaining : fullTime(settings, raw.mode),
+      endAt, remaining, length,
+      startedAt: !begun ? null : Number.isFinite(raw.startedAt) ? raw.startedAt : guess,
+      stoppedAt: !begun || endAt !== null ? null : Number.isFinite(raw.stoppedAt) ? raw.stoppedAt : now,
+      task: typeof raw.task === "string" ? raw.task.slice(0, 200) : "",
       completed: Number.isInteger(raw.completed) && raw.completed >= 0 ? raw.completed : 0,
       day: raw.day,
     }, now);
