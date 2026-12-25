@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-mode="focus">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pomodoro Timer</title>
+  <meta name="description" content="A simple Pomodoro timer with focus sessions and breaks.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23b83220'/%3E%3Cpath d='M16 16V4a12 12 0 0 1 6 22.4z' fill='white'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600&display=swap">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <h1>Pomodoro</h1>
+    <button id="open" class="quiet">Settings</button>
+  </header>
+  <main>
+    <div class="modes" role="group" aria-label="Session type">
+      <button data-pick="focus">Focus</button>
+      <button data-pick="short">Short break</button>
+      <button data-pick="long">Long break</button>
+    </div>
+    <svg class="dial" viewBox="-100 -100 200 200" aria-hidden="true">
+      <circle class="face" r="99"/>
+      <circle id="wedge" r="34" pathLength="1" transform="rotate(-90)"/>
+      <g id="ticks"></g>
+      <circle class="knob" r="7"/>
+    </svg>
+    <div id="time" role="timer" aria-live="off">25:00</div>
+    <div class="controls">
+      <button id="reset" class="quiet">Reset</button>
+      <button id="toggle" class="primary">Start</button>
+      <button id="skip" class="quiet">Skip</button>
+    </div>
+    <div class="progress">
+      <div id="rounds" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <span id="count"></span>
+    </div>
+    <p id="status" role="status"></p>
+  </main>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form id="form" method="dialog">
+      <h2 id="settings-title">Settings</h2>
+      <label>Focus (minutes)<input name="focus" type="number" inputmode="numeric" min="1" max="60" required></label>
+      <label>Short break (minutes)<input name="short" type="number" inputmode="numeric" min="1" max="60" required></label>
+      <label>Long break (minutes)<input name="long" type="number" inputmode="numeric" min="1" max="60" required></label>
+      <label>Start the next session automatically<input name="autoStart" type="checkbox"></label>
+      <label>Sound and vibration<input name="sound" type="checkbox"></label>
+      <div class="actions">
+        <button type="button" id="cancel">Cancel</button>
+        <button class="save">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
