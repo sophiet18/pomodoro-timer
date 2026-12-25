@@ -177,6 +177,9 @@ addEventListener("storage", (e) => {
   if (e.key === KEY) { state = load(); $("task").value = state.task; render(); keepAwake(); }
 });
 
+$("open-log").onclick = () => { removed = undefined; renderLog(); $("log").showModal(); };
+$("close-log").onclick = () => $("log").close();
+
 const form = $("form");
 $("open").onclick = () => {
   for (const k of ["focus", "short", "long"]) form.elements[k].value = state.settings[k];

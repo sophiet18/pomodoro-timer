@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pomodoro Timer</title>
   <meta name="description" content="A simple Pomodoro timer with focus sessions and breaks.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%2317365c'/%3E%3Cpath d='M16 16V4a12 12 0 0 1 6 22.4z' fill='white'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%2317365c'/%3E%3Cpath d='M16 16V4a12 12 0 0 1 6 22.4z' fill='%23f4ecd8'/%3E%3C/svg%3E">
   <meta name="theme-color" content="#17365c">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
@@ -16,7 +16,10 @@
 <body>
   <header>
     <h1>Pomodoro</h1>
-    <button id="open" class="quiet">Settings</button>
+    <nav>
+      <button id="open-log" class="quiet">Log</button>
+      <button id="open" class="quiet">Settings</button>
+    </nav>
   </header>
   <main>
    <section class="timer" aria-label="Timer">
@@ -24,10 +27,6 @@
       <button data-pick="focus">Focus</button>
       <button data-pick="short">Short break</button>
       <button data-pick="long">Long break</button>
-    </div>
-    <div class="task">
-      <label for="task">What are you working on?</label>
-      <input id="task" type="text" maxlength="200" autocomplete="off" enterkeyhint="done">
     </div>
     <svg class="dial" viewBox="-100 -100 200 200" aria-hidden="true">
       <circle class="face" r="99"/>
@@ -41,24 +40,27 @@
       <button id="toggle" class="primary">Start</button>
       <button id="skip" class="quiet">Skip</button>
     </div>
+    <input id="task" type="text" maxlength="200" autocomplete="off" enterkeyhint="done"
+      placeholder="What are you working on?" aria-label="What are you working on?">
     <div class="progress">
       <div id="rounds" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <span id="count"></span>
     </div>
     <p id="status" role="status"></p>
+    <p id="log-status" role="status"></p>
    </section>
-   <section class="log" aria-labelledby="log-title">
+  </main>
+  <dialog id="log" aria-labelledby="log-title">
     <div class="log-head"><h2 id="log-title">Today's log</h2><span id="total"></span></div>
     <p id="empty">Focus sessions of a minute or more appear here.</p>
     <ul id="entries"></ul>
     <button id="undo" hidden>Undo remove</button>
-    <div class="log-foot">
-      <button id="download">Download CSV</button>
-      <span id="saved"></span>
+    <p id="saved"></p>
+    <div class="actions">
+      <button id="close-log" autofocus>Close</button>
+      <button id="download" class="save">Download CSV</button>
     </div>
-    <p id="log-status" role="status"></p>
-   </section>
-  </main>
+  </dialog>
   <dialog id="settings" aria-labelledby="settings-title">
     <form id="form" method="dialog">
       <h2 id="settings-title">Settings</h2>
